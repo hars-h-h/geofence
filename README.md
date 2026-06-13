@@ -1,10 +1,10 @@
-# 🌍 Geofencing PoC
+# Geofencing PoC
 
 A full-stack **Geofencing Proof of Concept** application that enables users to create virtual geographic boundaries (geofences), check device locations against those boundaries, and track enter/exit events in real-time on an interactive map.
 
 ---
 
-## 📐 Architecture Overview
+## Architecture Overview
 
 ```mermaid
 graph LR
@@ -22,9 +22,56 @@ graph LR
     style C fill:#336791,stroke:#333,color:#fff
 ```
 
+### Use Case Diagram
+
+```mermaid
+flowchart LR
+    User([User])
+
+    subgraph Geofencing System
+        UC1(Create Geofence)
+        UC2(View Geofences)
+        UC3(Delete Geofence)
+        UC4(Check Location)
+        UC5(View Events)
+        UC6(Run Simulation)
+        UC7(Manual Coordinate Input)
+        UC8(Route-Based Simulation)
+        
+        UC9(Calculate Distance)
+        UC10(Detect State Transition)
+        UC11(Generate ENTER/EXIT Event)
+        UC12(Display on Map)
+    end
+
+    User --> UC1
+    User --> UC2
+    User --> UC3
+    User --> UC4
+    User --> UC5
+    User --> UC6
+
+    UC4 -. "<<include>>" .-> UC9
+    UC4 -. "<<include>>" .-> UC10
+    UC10 -. "<<include>>" .-> UC11
+
+    UC1 -. "<<include>>" .-> UC12
+    UC2 -. "<<include>>" .-> UC12
+
+    UC7 -. "<<extend>>" .-> UC4
+    UC8 -. "<<extend>>" .-> UC6
+```
+
+### Custom React Hooks (Frontend Architecture)
+
+To enforce the Single Responsibility Principle and decouple UI components from business logic, the React frontend leverages Custom Hooks:
+- **`useGeofences.ts`**: Abstracts the API layer for fetching and storing geofence definitions.
+- **`useLocationCheck.ts`**: Acts as a bridge to format raw coordinates, make the POST request to the Quarkus backend, and manage the `INSIDE`/`OUTSIDE`/`ENTER` response states.
+- **`useSimulation.ts`**: Drives the location simulator by managing `setInterval` loops, route iteration, and triggering the location check hook cleanly without leaking memory or state.
+
 ---
 
-## 🛠 Technology Stack
+## Technology Stack
 
 | Layer        | Technology                     | Purpose                                 |
 |--------------|--------------------------------|-----------------------------------------|
@@ -38,19 +85,19 @@ graph LR
 
 ---
 
-## ✨ Features
+## Features
 
-- 📍 **Create Geofences** — Define circular geofences with center coordinates and radius on an interactive map
-- 🗺 **Interactive Map** — Visualize geofences and user positions using Leaflet + OpenStreetMap
-- 📡 **Location Checking** — Check if a user's coordinates are inside or outside defined geofences
-- 🔔 **Event Detection** — Automatic ENTER/EXIT event generation on geofence boundary crossings
-- 🎮 **Location Simulation** — Simulate device movement along predefined or custom routes
-- 📊 **Event Timeline** — View chronological history of all geofence events
-- 🧹 **Geofence Management** — Full CRUD operations for geofence definitions
+- **Create Geofences** — Define circular geofences with center coordinates and radius on an interactive map
+- **Interactive Map** — Visualize geofences and user positions using Leaflet + OpenStreetMap
+- **Location Checking** — Check if a user's coordinates are inside or outside defined geofences
+- **Event Detection** — Automatic ENTER/EXIT event generation on geofence boundary crossings
+- **Location Simulation** — Simulate device movement along predefined or custom routes
+- **Event Timeline** — View chronological history of all geofence events
+- **Geofence Management** — Full CRUD operations for geofence definitions
 
 ---
 
-## 📋 Prerequisites
+## Prerequisites
 
 | Tool             | Version   | Purpose                    |
 |------------------|-----------|----------------------------|
@@ -63,7 +110,7 @@ graph LR
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 The fastest way to run the entire stack is with Docker Compose:
 
@@ -97,7 +144,7 @@ docker-compose down -v
 
 ---
 
-## 💻 Development Setup
+## Development Setup
 
 For local development with hot-reload, run each service individually:
 
@@ -134,7 +181,7 @@ npm run dev
 
 ---
 
-## 📡 API Overview
+## API Overview
 
 All API endpoints are prefixed with `/api`.
 
@@ -173,11 +220,11 @@ curl -X POST http://localhost:8080/api/geofences/check \
   }'
 ```
 
-> 📖 For full API documentation with request/response schemas, see [docs/api-documentation.md](docs/api-documentation.md).
+> For full API documentation with request/response schemas, see [docs/api-documentation.md](docs/api-documentation.md).
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 geofence/
@@ -271,7 +318,7 @@ geofence/
 
 ---
 
-## 🏗 Design Patterns
+## Design Patterns
 
 ### Strategy Pattern — Distance Calculation
 
@@ -291,7 +338,7 @@ Response DTOs (`GeofenceResponse`, `LocationCheckResponse`) use the Builder patt
 
 ---
 
-## 🧱 OOP & SOLID Principles
+## OOP & SOLID Principles
 
 This project follows object-oriented best practices and the SOLID principles throughout:
 
@@ -303,11 +350,11 @@ This project follows object-oriented best practices and the SOLID principles thr
 | **Interface Segregation** | Separate service interfaces (`GeofenceService`, `LocationService`, `EventService`) instead of one monolithic interface |
 | **Dependency Inversion** | Controllers depend on service interfaces, not concrete implementations; injected via CDI |
 
-> 📖 For detailed explanations with code examples, see [docs/architecture.md](docs/architecture.md).
+> For detailed explanations with code examples, see [docs/architecture.md](docs/architecture.md).
 
 ---
 
-## 🗄 Database Schema
+## Database Schema
 
 The database uses **PostgreSQL 17** with the **PostGIS 3.5** extension for geospatial operations.
 
@@ -329,7 +376,7 @@ The database uses **PostgreSQL 17** with the **PostGIS 3.5** extension for geosp
 
 ---
 
-## 🧪 Testing
+## Testing
 
 ### Backend Tests
 
@@ -351,7 +398,7 @@ Use the provided curl examples above or import the API documentation into Postma
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the **MIT License**.
 
