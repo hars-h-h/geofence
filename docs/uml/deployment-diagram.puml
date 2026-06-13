@@ -1,0 +1,98 @@
+@startuml deployment-diagram
+!theme plain
+
+title Geofencing PoC — Deployment Diagram
+
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam nodeBackgroundColor #E8F4FD
+skinparam nodeBorderColor #4695EB
+skinparam artifactBackgroundColor #FFF
+skinparam artifactBorderColor #666
+skinparam databaseBackgroundColor #336791
+skinparam databaseFontColor #FFF
+
+' ═══════════════════════════════
+' CLIENT
+' ═══════════════════════════════
+
+node "Client Machine" as clientNode <<Device>> {
+    artifact "Web Browser\n(Chrome / Firefox / Edge)" as browser
+}
+
+' ═══════════════════════════════
+' DOCKER HOST
+' ═══════════════════════════════
+
+node "Docker Host" as dockerHost <<Server>> {
+
+    node "geofence-net\n<<Docker Bridge Network>>" as dockerNetwork {
+
+        ' ── Frontend Container ──
+        node "geofence-frontend" as frontendContainer <<Docker Container>> #61DAFB {
+            artifact "nginx:alpine" as nginx <<Web Server>> {
+                artifact "React SPA\n(static build)" as reactSpa <<HTML/JS/CSS>>
+            }
+            note right of nginx
+                Serves static files
+                Port mapping: **3000 → 80**
+            end note
+        }
+
+        ' ── Backend Container ──
+        node "geofence-backend" as backendContainer <<Docker Container>> #4695EB {
+            artifact "OpenJDK 21\n(JVM)" as jvm <<Runtime>> {
+                artifact "Quarkus Application\n(quarkus-run.jar)" as quarkusApp <<JAR>> {
+                    artifact "Flyway\nMigrations" as flyway <<Schema Manager>>
+                    artifact "REST API\n/api/**" as restApi <<JAX-RS>>
+                    artifact "Hibernate ORM\n+ Spatial" as hibernate <<ORM>>
+                }
+            }
+            note right of jvm
+                Port mapping: **8080 → 8080**
+                depends_on: postgres (healthy)
+            end note
+        }
+
+        ' ── Database Container ──
+        node "geofence-postgres" as dbContainer <<Docker Container>> #336791 {
+            database "PostgreSQL 17" as postgres <<RDBMS>> {
+                artifact "PostGIS 3.5\nExtension" as postgis <<Spatial>>
+                artifact "geofence_db" as geofenceDb <<Database>>
+            }
+            note right of postgres
+                Port mapping: **5432 → 5432**
+                Healthcheck: pg_isready
+            end note
+        }
+    }
+
+    ' ── Named Volume ──
+    storage "pgdata" as pgdataVolume <<Docker Volume>> {
+    }
+}
+
+' ═══════════════════════════════
+' CONNECTIONS
+' ═══════════════════════════════
+
+browser -down-> nginx : <<HTTP>>\nport 3000
+nginx -down-> quarkusApp : <<HTTP/JSON>>\nport 8080\n(API proxy)
+hibernate -down-> postgres : <<JDBC>>\nport 5432
+flyway -down-> postgres : <<SQL>>\nmigrations
+postgres -left-> pgdataVolume : mount\n/var/lib/postgresql/data
+
+' ═══════════════════════════════
+' LEGEND
+' ═══════════════════════════════
+
+legend bottom right
+  |= Symbol |= Description |
+  | <#61DAFB> | Frontend Container |
+  | <#4695EB> | Backend Container |
+  | <#336791> | Database Container |
+  | pgdata   | Persistent volume for DB data |
+endlegend
+
+@enduml

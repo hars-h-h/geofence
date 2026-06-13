@@ -1,0 +1,168 @@
+@startuml sequence-diagram
+!theme plain
+
+title Geofencing PoC — Location Check Sequence Diagram
+
+skinparam sequenceMessageAlign center
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam responseMessageBelowArrow true
+skinparam sequenceLifeLineBorderColor #4695EB
+skinparam sequenceParticipantBackgroundColor #E8F4FD
+skinparam sequenceParticipantBorderColor #4695EB
+
+actor "User" as user
+participant "React Frontend\n(Leaflet Map)" as frontend #61DAFB
+participant "GeofenceController\n<<REST>>" as controller #4695EB
+participant "LocationServiceImpl\n<<Service>>" as locationService #5FAD56
+participant "GeofenceRepository\n<<Repository>>" as geofenceRepo #FFB347
+participant "DistanceCalculation\nStrategy" as strategy #E06C75
+participant "UserLocation\nRepository" as userLocRepo #FFB347
+participant "GeofenceEvent\nFactory" as factory #D19A66
+participant "GeofenceEvent\nRepository" as eventRepo #FFB347
+participant "GeofenceEvent\nPublisher" as publisher #C678DD
+participant "LoggingEvent\nObserver" as observer #ABB2BF
+
+== Location Check Flow ==
+
+user -> frontend : Click "Check Location"\nor Simulation tick
+activate frontend
+
+frontend -> controller : **POST** /api/geofences/check\n{ userIdentifier, latitude, longitude }
+activate controller
+
+controller -> locationService : checkLocation(request)
+activate locationService
+
+|||
+
+== Step 1: Retrieve All Geofences ==
+
+locationService -> geofenceRepo : findAll()
+activate geofenceRepo
+geofenceRepo --> locationService : List<Geofence>
+deactivate geofenceRepo
+
+|||
+
+== Step 2: Check Each Geofence ==
+
+loop for each Geofence
+
+    locationService -> strategy : calculateDistance(\n  userLat, userLng,\n  geofenceLat, geofenceLng)
+    activate strategy
+    strategy --> locationService : distanceInMeters
+    deactivate strategy
+
+    note right of locationService
+      **Determine current status:**
+      if distance ≤ radius → INSIDE
+      if distance > radius → OUTSIDE
+    end note
+
+end
+
+|||
+
+== Step 3: Determine Previous State ==
+
+locationService -> userLocRepo : findLatestByUserIdentifier(\n  userIdentifier)
+activate userLocRepo
+userLocRepo --> locationService : Optional<UserLocation>
+deactivate userLocRepo
+
+|||
+
+== Step 4: Detect State Transitions & Create Events ==
+
+alt State changed: OUTSIDE → INSIDE
+
+    note over locationService #D4EDDA
+      **ENTER event detected**
+      User has entered the geofence
+    end note
+
+    locationService -> factory : createEnterEvent(\n  geofence, userIdentifier,\n  latitude, longitude)
+    activate factory
+    factory --> locationService : GeofenceEvent
+    deactivate factory
+
+    locationService -> eventRepo : persist(event)
+    activate eventRepo
+    eventRepo --> locationService : savedEvent
+    deactivate eventRepo
+
+    locationService -> publisher : publish(event)
+    activate publisher
+    publisher -> observer : onGeofenceEvent(event)
+    activate observer
+    note right of observer
+      Logs: "User user-001
+      ENTERED geofence
+      'Office Zone'"
+    end note
+    observer --> publisher
+    deactivate observer
+    publisher --> locationService
+    deactivate publisher
+
+else State changed: INSIDE → OUTSIDE
+
+    note over locationService #F8D7DA
+      **EXIT event detected**
+      User has left the geofence
+    end note
+
+    locationService -> factory : createExitEvent(\n  geofence, userIdentifier,\n  latitude, longitude)
+    activate factory
+    factory --> locationService : GeofenceEvent
+    deactivate factory
+
+    locationService -> eventRepo : persist(event)
+    activate eventRepo
+    eventRepo --> locationService : savedEvent
+    deactivate eventRepo
+
+    locationService -> publisher : publish(event)
+    activate publisher
+    publisher -> observer : onGeofenceEvent(event)
+    activate observer
+    observer --> publisher
+    deactivate observer
+    publisher --> locationService
+    deactivate publisher
+
+else No state change
+
+    note over locationService #FFF3CD
+      No event generated.
+      User status unchanged.
+    end note
+
+end
+
+|||
+
+== Step 5: Persist Updated Location ==
+
+locationService -> userLocRepo : persist(newUserLocation)
+activate userLocRepo
+userLocRepo --> locationService
+deactivate userLocRepo
+
+|||
+
+== Step 6: Build & Return Response ==
+
+locationService --> controller : LocationCheckResponse
+deactivate locationService
+
+controller --> frontend : **200 OK**\n{ userIdentifier, results[ ],\n  triggeredEvents[ ] }
+deactivate controller
+
+frontend -> frontend : Update map markers\n& event timeline
+frontend --> user : Display updated\nmap & status
+deactivate frontend
+
+@enduml

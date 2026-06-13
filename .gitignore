@@ -1,0 +1,22 @@
+# Backend
+geofence-backend/target/
+geofence-backend/.mvn/
+geofence-backend/mvnw
+geofence-backend/mvnw.cmd
+*.class
+*.jar
+*.war
+
+# Frontend
+geofence-frontend/node_modules/
+geofence-frontend/dist/
+geofence-frontend/dist-ssr/
+geofence-frontend/.eslintcache
+geofence-frontend/.vite/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

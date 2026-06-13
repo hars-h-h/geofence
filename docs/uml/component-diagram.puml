@@ -1,0 +1,141 @@
+@startuml component-diagram
+!theme plain
+
+title Geofencing PoC — Component Diagram
+
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam componentStyle uml2
+skinparam packageBorderColor #4695EB
+skinparam componentBackgroundColor #E8F4FD
+skinparam componentBorderColor #4695EB
+skinparam interfaceBackgroundColor #FFF
+skinparam interfaceBorderColor #4695EB
+
+' ═══════════════════════════════
+' BROWSER
+' ═══════════════════════════════
+
+node "Browser" as browser {
+    package "Frontend Application" as frontendPkg <<React + TypeScript>> #61DAFB {
+        component [React App\n<<SPA>>] as reactApp
+        component [Leaflet Map\n<<Map Renderer>>] as leafletMap
+        component [Location Simulator\n<<Simulation Engine>>] as locationSim
+        component [Event Timeline\n<<UI Component>>] as eventTimeline
+        component [Geofence Form\n<<UI Component>>] as geofenceForm
+        component [API Service\n<<HTTP Client>>] as apiService
+
+        reactApp --> leafletMap
+        reactApp --> locationSim
+        reactApp --> eventTimeline
+        reactApp --> geofenceForm
+        reactApp --> apiService
+
+        locationSim --> apiService
+        geofenceForm --> apiService
+    }
+}
+
+' ═══════════════════════════════
+' BACKEND
+' ═══════════════════════════════
+
+node "Backend Container" as backendNode {
+    package "Quarkus Application" as backendPkg <<Java 21>> #4695EB {
+
+        package "Presentation Layer" as presentationLayer {
+            component [GeofenceController\n<<JAX-RS Resource>>] as restController
+            component [GlobalExceptionHandler\n<<ExceptionMapper>>] as exHandler
+        }
+
+        package "Business Logic Layer" as businessLayer {
+            component [GeofenceServiceImpl\n<<CDI Bean>>] as geofenceService
+            component [LocationServiceImpl\n<<CDI Bean>>] as locationService
+            component [EventServiceImpl\n<<CDI Bean>>] as eventService
+        }
+
+        package "Pattern Components" as patternLayer {
+            component [DistanceCalculation\nStrategy\n<<Strategy Pattern>>] as distanceStrategy
+            component [GeofenceEvent\nFactory\n<<Factory Pattern>>] as eventFactory
+            component [GeofenceEvent\nPublisher\n<<Observer Pattern>>] as eventPublisher
+            component [LoggingEvent\nObserver\n<<Observer>>] as loggingObserver
+        }
+
+        package "Data Access Layer" as dataLayer {
+            component [GeofenceRepository\n<<Panache Repository>>] as geofenceRepo
+            component [UserLocationRepository\n<<Panache Repository>>] as userLocRepo
+            component [GeofenceEventRepository\n<<Panache Repository>>] as eventRepo
+        }
+
+        package "Cross-Cutting" as crossCutting {
+            component [GeofenceMapper\n<<Mapper>>] as geofenceMapper
+            component [EventMapper\n<<Mapper>>] as eventMapper
+        }
+
+        ' ── Internal wiring ──
+        restController --> geofenceService
+        restController --> locationService
+        restController --> eventService
+        restController --> geofenceMapper
+        restController --> eventMapper
+
+        locationService --> distanceStrategy
+        locationService --> eventFactory
+        locationService --> eventPublisher
+        eventPublisher --> loggingObserver
+
+        geofenceService --> geofenceRepo
+        locationService --> geofenceRepo
+        locationService --> userLocRepo
+        locationService --> eventRepo
+        eventService --> eventRepo
+    }
+}
+
+' ═══════════════════════════════
+' DATABASE
+' ═══════════════════════════════
+
+node "Database Container" as dbNode {
+    package "PostgreSQL 17 + PostGIS 3.5" as dbPkg #336791 {
+        database "geofence_db" as geofenceDb {
+            component [geofences\n<<Table>>] as geofencesTable
+            component [user_locations\n<<Table>>] as userLocTable
+            component [geofence_events\n<<Table>>] as eventsTable
+            component [PostGIS Extension\n<<Spatial Functions>>] as postgis
+        }
+    }
+}
+
+' ═══════════════════════════════
+' INTERFACES
+' ═══════════════════════════════
+
+interface "REST API\n/api/**\n<<HTTP/JSON>>" as restApi
+interface "JDBC\n<<PostgreSQL Driver>>" as jdbcInterface
+
+' ── Cross-node connections ──
+apiService --> restApi : HTTP/JSON\nport 8080
+restApi --> restController
+
+geofenceRepo --> jdbcInterface
+userLocRepo --> jdbcInterface
+eventRepo --> jdbcInterface
+jdbcInterface --> geofenceDb : port 5432
+
+' ── Notes ──
+note bottom of distanceStrategy
+  Implementations:
+  • PostGISDistanceStrategy (ST_Distance)
+  • HaversineDistanceStrategy (pure Java)
+end note
+
+note bottom of postgis
+  Spatial functions used:
+  • ST_SetSRID / ST_MakePoint
+  • ST_DWithin / ST_Distance
+  • GiST spatial indexes
+end note
+
+@enduml
